@@ -1,0 +1,101 @@
+/* Ensure the body and html take up the full screen height and remove default margins */
+html, body {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+.center {
+    display: flex;
+    flex-direction: column; /* stack vertically */
+    justify-content: center; /* vertical centering */
+    align-items: center;     /* horizontal centering */
+    height: 100vh;
+    gap: 0.5rem;            /* space between image and paragraph (optional) */
+    text-align: center;     /* center multi-line text */
+  }
+  
+  .center img { display: block; max-width: 100%; height: auto; }
+  
+  .center p {
+    margin: 0;
+  }
+
+
+.button {
+display: inline-block;
+padding: 15px 25px;
+font-size: 24px;
+cursor: pointer;
+text-align: center;
+text-decoration: none;
+color: #fff;
+background-color: #04AA6D;
+border: none;
+border-radius: 15px;
+box-shadow: 0 9px #999;
+}
+
+.button:active {
+box-shadow: 0 5px #666;
+transform: translateY(4px);
+}
+
+
+
+  
+/* Style the button */
+.left-screen-button {
+    /* Positioning and Sizing */
+    position: absolute;
+    left: 0;
+    top: 100px;
+    width: 50vw; /* 50% of the viewport width */
+    height: 100vh; /* 100% of the viewport height */
+    
+    /* Styling */
+    background-color: #007bff; /* Blue background */
+    color: white;
+    border: none;
+    cursor: pointer;
+    
+    /* Centering the text inside the button */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 24px;
+    text-align: center;
+    
+    /* Hover effect */
+    transition: background-color 0.3s;
+}
+.right-screen-button {
+    /* Positioning and Sizing */
+    position: absolute;
+    right: 0;
+    top: 100px;
+    width: 50vw; /* 50% of the viewport width */
+    height: 100vh; /* 100% of the viewport height */
+    
+    /* Styling */
+    background-color: #ff7575; 
+    color: white;
+    border: none;
+    cursor: pointer;
+    
+    /* Centering the text inside the button */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 24px;
+    text-align: center;
+    
+    /* Hover effect */
+    transition: background-color 0.3s;
+}
+
+.half-screen-button:hover {
+    background-color: #0056b3; /* Darker blue on hover */
+}
+

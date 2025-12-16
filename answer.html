@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <link rel="stylesheet" href="style.css">
+<title>loop</title>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const images = ["hat1.jpg", "hat2.jpg"];
+    let x = 0;
+    const img = document.getElementById("img");
+
+    function displayNextImage() {
+    x = (x + 1) % images.length;
+    img.src = images[x];
+}
+    const timer = setInterval(displayNextImage, 500);
+});
+</script>
+</head>
+
+<body>
+    <div class="center">
+    <img width="200" height="200" id="img" src="hat1.jpg">
+</div>
+</body>
+</html>
+
