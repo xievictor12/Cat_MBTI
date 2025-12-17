@@ -5,16 +5,44 @@
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <link rel="stylesheet" href="styles.css">
+        <script>
+            let current = 1;
+            function answer(choice) {
+              // Add to URL
+              const params = new URLSearchParams(window.location.search);
+              const prev = params.get('r') || '';
+              params.set('r', prev + choice);
+              history.replaceState(null, '', '?' + params.toString());
+            
+              // Hide current question
+              document.getElementById('q' + current).style.display = 'none';
+            
+              // Show next question
+              current++;
+              const next = document.getElementById('q' + current);
+              if (next) {
+                next.style.display = 'block';
+              } else {
+                // Optionally, go to results page
+                // window.location.href = 'answer.html?r=' + params.toString();
+                console.log('Quiz finished! URL:', params.toString());
+              }
+            }
+            </script>             
     </head>
-<h1><center> Your Cat is.... </center></h1>
+
+
 <body>
-    <a href="answer.html" target="_self" class="left-screen-button">
-        Introvért at home
-    </a>
+    <div id="q1">
+        <h1> Question 1: Your Cat approaches you for... </h1>
+        <button class="left-screen-button" onclick="answer('a')">pets</button>
+        <button class="right-screen-button" onclick="answer('b')">foodgora</button>
+    </div> 
+
+    <div id="q2" style="display:none">
+    <h1> Question 2: Your Cat is.... </h1>
+        <button class="left-screen-button" onclick="answer('a')">straight</button>
+        <button class="right-screen-button" onclick="answer('b')">fruity</button>  
+    </div>
     
-    <a href="answer.html" target="_self" class="right-screen-button">
-        Extrovért at home
-    </a>
-    
-</body>
-</html>
+</body> 
