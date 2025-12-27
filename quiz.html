@@ -1,36 +1,40 @@
 <!DOCTYPE html>
 <html>
     <title> Cat MBTI Quiz </title>
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <link rel="stylesheet" href="styles.css">
-        <script>
-            let current = 1;
-            function answer(choice) {
-              // Add to URL
-              const params = new URLSearchParams(window.location.search);
-              const prev = params.get('r') || '';
-              params.set('r', prev + choice);
-              history.replaceState(null, '', '?' + params.toString());
-            
-              // Hide current question
-              document.getElementById('q' + current).style.display = 'none';
-            
-              // Show next question
-              current++;
-              const next = document.getElementById('q' + current);
-              if (next) {
-                next.style.display = 'block';
-              } else {
-                // Optionally, go to results page
-                // window.location.href = 'answer.html?r=' + params.toString();
-                console.log('Quiz finished! URL:', params.toString());
-              }
+  <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <link rel="stylesheet" href="styles.css">
+      <script>
+          let current = 1;
+          let answer_array = [];
+          
+          function answer(choice) {
+            // Add to URL
+            const params = new URLSearchParams(window.location.search);
+            const prev = params.get('r') || '';
+            params.set('r', prev + choice);
+            history.replaceState(null, '', '?' + params.toString());
+            // append answer to some array or some string
+            // answer_array.append(choice)    
+          
+            // Hide current question
+            document.getElementById('q' + current).style.display = 'none';
+          
+            // Show next question
+            current++;
+            const next = document.getElementById('q' + current);
+            if (next) {
+              next.style.display = 'block';
+            } else {
+              // Optionally, go to results page
+              // window.location.href = 'answer.html?r=' + params.toString();
+              console.log('Quiz finished! URL:', params.toString());
             }
-            </script>             
-    </head>
+          }
 
+          </script>             
+  </head>
 
 <body>
     <div id="q1">
@@ -40,9 +44,47 @@
     </div> 
 
     <div id="q2" style="display:none">
-    <h1> Question 2: Your Cat is.... </h1>
+        <h1> Question 2: Your Cat is.... </h1>
         <button class="left-screen-button" onclick="answer('a')">straight</button>
         <button class="right-screen-button" onclick="answer('b')">fruity</button>  
     </div>
-    
+
+    <div id="q3" style="display:none">
+        <h1> Question 3: TBD... </h1>
+        <button class="left-screen-button" onclick="answer('a')">team gorus</button>
+        <button class="right-screen-button" onclick="answer('b')">team goomy</button>
+    </div> 
+
+    <div id="q4" style="display:none">
+        <h1> Question 4: TBD... </h1>
+        <button class="left-screen-button" onclick="answer('a')">team gorus</button>
+        <button class="right-screen-button" onclick="answer('b')">team goomy</button>  
+    </div>
+
+    <div id="q5" style="display:none">
+        <h1> Question 5: TBD... </h1>
+        <button class="left-screen-button" onclick="answer('a')">goom</button>
+        <button class="right-screen-button" onclick="answer('b')">foodgora</button>
+    </div> 
+
+    <div id="q6" style="display:none">
+        <h1> Question 6: TBD.... </h1>
+        <button class="left-screen-button" onclick="answer('a')">straight</button>
+        <button class="right-screen-button" onclick="answer('b')">fruity</button>  
+    </div>
+
+    <div id="q7" style="display:none">
+        <h1> Question 7: TBD... </h1>
+        <button class="left-screen-button" onclick="answer('a')">team gorus</button>
+        <button class="right-screen-button" onclick="answer('b')">team goomy</button>
+    </div> 
+
+    <div id="q8" style="display:none">
+        <h1> Question 8: TBD... </h1>
+        <button class="left-screen-button" onclick="answer('a')">team gorus</button>
+        <button class="right-screen-button" onclick="answer('b')">team goomy</button>  
+    </div>
+
 </body> 
+
+
