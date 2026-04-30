@@ -1,4 +1,5 @@
-html, body {
+html,
+body {
     height: 100%;
     margin: 0;
     padding: 0;
@@ -9,37 +10,44 @@ html, body {
 
 .pagecenter {
     display: flex;
-    flex-direction: column; 
-    justify-content: center; /* vertical centering */
-    align-items: center;     /* horizontal centering */
+    flex-direction: column;
+    justify-content: center;
+    /* vertical centering */
+    align-items: center;
+    /* horizontal centering */
     height: 100vh;
-    gap: 0.5rem;            /* space between image and paragraph (optional) */
-    text-align: center;     
-  }
+    gap: 0.5rem;
+    /* space between image and paragraph (optional) */
+    text-align: center;
+}
 
-  .pagecenter img { display: block; max-width: 100%; height: auto; }
-  
-  .pagecenter p {
+.pagecenter img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+}
+
+.pagecenter p {
     margin: 0;
-  }
+}
 
 .startbutton {
-display: inline-block;
-padding: 15px 25px;
-font-size: 24px;
-cursor: pointer;
-text-align: center;
-text-decoration: none;
-color: #fff;
-background-color: #04AA6D;
-border: none;
-border-radius: 15px;
-box-shadow: 0 9px #999;
+    display: inline-block;
+    padding: 15px 25px;
+    font-size: 24px;
+    cursor: pointer;
+    text-align: center;
+    text-decoration: none;
+    color: #fff;
+    background-color: #04AA6D;
+    border: none;
+    border-radius: 15px;
+    box-shadow: 0 9px #999;
 }
 
 .button:active {
-box-shadow: 0 5px #666;
-transform: translateY(4px);
+    box-shadow: 0 5px #666;
+    transform: translateY(4px);
 }
 
 
@@ -54,65 +62,72 @@ transform: translateY(4px);
     position: absolute;
     left: 0;
     top: 100px;
-    width: 50vw; /* 50% of the viewport width */
-    height: 100vh; /* 100% of the viewport height */
-    
+    width: 50vw;
+    /* 50% of the viewport width */
+    height: 100vh;
+    /* 100% of the viewport height */
+
     /* Styling */
-    background-color: #007bff; /* Blue background */
+    background-color: #007bff;
+    /* Blue background */
     color: white;
     border: none;
     cursor: pointer;
-    
+
     /* Centering the text inside the button */
     display: flex;
     justify-content: center;
     align-items: center;
     font-size: 24px;
     text-align: center;
-    
+
     /* Hover effect */
     transition: background-color 0.3s;
 }
+
 .right-screen-button {
     /* Positioning and Sizing */
     position: absolute;
     right: 0;
     top: 100px;
-    width: 50vw; /* 50% of the viewport width */
-    height: 100vh; /* 100% of the viewport height */
-    
+    width: 50vw;
+    /* 50% of the viewport width */
+    height: 100vh;
+    /* 100% of the viewport height */
+
     /* Styling */
-    background-color: #ff7575; 
+    background-color: #ff7575;
     color: white;
     border: none;
     cursor: pointer;
-    
+
     /* Centering the text inside the button */
     display: flex;
     justify-content: center;
     align-items: center;
     font-size: 24px;
     text-align: center;
-    
+
     /* Hover effect */
     transition: background-color 0.3s;
 }
 
 .half-screen-button:hover {
-    background-color: #0056b3; /* Darker blue on hover */
+    background-color: #0056b3;
+    /* Darker blue on hover */
 }
 
 
 /* PART 3: Answer */
 
-.spinner-container {
+.slot-machine {
     position: absolute;
     width: 200px;
     height: 400px;
 }
 
 /* Base image */
-.spinner-container img.base {
+.slot-machine img.base {
     width: 200px;
     height: 400px;
     display: block;
@@ -126,14 +141,27 @@ transform: translateY(4px);
     overflow: hidden;
 }
 
-.slot:nth-of-type(1) { top:   0px; }
-.slot:nth-of-type(2) { top: 100px; }
-.slot:nth-of-type(3) { top: 200px; }
-.slot:nth-of-type(4) { top: 300px; }
+.slot:nth-of-type(1) {
+    top: 0px;
+}
+
+.slot:nth-of-type(2) {
+    top: 100px;
+}
+
+.slot:nth-of-type(3) {
+    top: 200px;
+}
+
+.slot:nth-of-type(4) {
+    top: 300px;
+}
 
 .overlay {
     width: 200px;
-    height: auto;        /* keep natural aspect ratio */
-    max-height: 100%;    /* fit within slot */
-    object-fit: contain; 
+    height: auto;
+    /* keep natural aspect ratio */
+    max-height: 100%;
+    /* fit within slot */
+    object-fit: contain;
 }

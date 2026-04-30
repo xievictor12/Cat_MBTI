@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7,51 +8,72 @@
     <title> Cat Personality Answer </title>
 </head>
 
-<body>
-<div class="pagecenter">
-    <div class="spinner-container">
-        <img src="img/base.jpg" class="spinner-container img.base">
+<Body>
+    <div class="pagecenter">
+        <div class="slot-machine">
+            <img src="img/cat.png" class="slot-machine img.base">
+            <div class="slot" data-slot="0">
+                <img class="overlay" src="img/Artsy Hat.png">
+                <img class="overlay" src="img/Boss Hat.png">
+                <img class="overlay" src="img/Bright Hat.png">
+                <img class="overlay" src="img/Coy Hat.png">
+                <img class="overlay" src="img/Goofy Hat.png">
+                <img class="overlay" src="img/Logical Hat.png">
+                <img class="overlay" src="img/Moody Hat.png">
+                <img class="overlay" src="img/Surprise Hat.png">
+            </div>
 
-        <div class="slot" data-slot="0">
-        <img class="overlay" src="img/hat1.png">
-        <img class="overlay" src="img/hat2.png">
-        <img class="overlay" src="img/hat3.png">
+            <div class="slot" data-slot="1">
+                <img class="overlay" src="img/Artsy Body.png">
+                <img class="overlay" src="img/Boss Body.png">
+                <img class="overlay" src="img/Bright Body.png">
+                <img class="overlay" src="img/Coy Body.png">
+                <img class="overlay" src="img/Goofy Body.png">
+                <img class="overlay" src="img/Logical Body.png">
+                <img class="overlay" src="img/Moody Body.png">
+                <img class="overlay" src="img/Surprise Body.png">
+            </div>
+
+            <div class="slot" data-slot="2">
+                <img class="overlay" src="img/Artsy Prop.png">
+                <img class="overlay" src="img/Boss Prop.png">
+                <img class="overlay" src="img/Bright Prop.png">
+                <img class="overlay" src="img/Coy Prop.png">
+                <img class="overlay" src="img/Goofy Prop.png">
+                <img class="overlay" src="img/Logical Prop.png">
+                <img class="overlay" src="img/Moody Prop.png">
+                <img class="overlay" src="img/Surprise Prop.png">
+            </div>
+
+            <div class="slot" data-slot="3">
+                <img class="overlay" src="img/Artsy Shoes.png">
+                <img class="overlay" src="img/Boss Shoes.png">
+                <img class="overlay" src="img/Bright Shoes.png">
+                <img class="overlay" src="img/Coy Shoes.png">
+                <img class="overlay" src="img/Goofy Shoes.png">
+                <img class="overlay" src="img/Logical Shoes.png">
+                <img class="overlay" src="img/Moody Shoes.png">
+                <img class="overlay" src="img/Surprise Shoes.png">
+            </div>
         </div>
-    
-        <div class="slot" data-slot="1">
-        <img class="overlay" src="img/shirt1.png">
-        <img class="overlay" src="img/shirt2.png">
-        <img class="overlay" src="img/shirt3.png">
-        </div>
-    
-        <div class="slot" data-slot="2">
-        <img class="overlay" src="pants1.png">
-        <img class="overlay" src="pants2.png">
-        </div>
-    
-        <div class="slot" data-slot="3">
-        <img class="overlay" src="shoes1.png">
-        <img class="overlay" src="shoes2.png">
-        </div>
-  </div>
-</div>
-</body>
+    </div>
+</Body>
 
 <script>
     function spinSlot(slot, finalIndex) {
         const overlays = slot.querySelectorAll(".overlay");
-    
+
         let index = 0;
         let delay = 50;
         let maxDelay = 400;
         let slowdownRate = 1.12;
-    
+
         function spin() {
             overlays.forEach(img => img.style.display = "none");
             overlays[index].style.display = "block";
-    
+
             index = (index + 1) % overlays.length;
-    
+
             if (delay < maxDelay) {
                 delay *= slowdownRate;
                 setTimeout(spin, delay);
@@ -59,14 +81,15 @@
                 overlays.forEach(img => img.style.display = "none");
                 overlays[finalIndex].style.display = "block";
             }
-        }    
+        }
         spin();
-    }  
+    }
     // start each outfit part independently
     document.querySelectorAll(".slot").forEach((slot, i) => {
         spinSlot(slot, i % slot.querySelectorAll(".overlay").length);
     });
-    </script>
-    
 </script>
+
+</script>
+
 </html>
