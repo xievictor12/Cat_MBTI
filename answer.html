@@ -65,7 +65,7 @@
 
         let index = 0;
         let delay = 50;
-        let maxDelay = 400;
+        let maxDelay = 600;
         let slowdownRate = 1.12;
 
         function spin() {
@@ -88,8 +88,6 @@
     document.querySelectorAll(".slot").forEach((slot, i) => {
         spinSlot(slot, i % slot.querySelectorAll(".overlay").length);
     });
-</script>
-
 </script>
 
 </html>
