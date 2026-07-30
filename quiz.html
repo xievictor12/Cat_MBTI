@@ -1,90 +1,185 @@
 <!DOCTYPE html>
-<html>
-    <title> Cat MBTI Quiz </title>
-  <head>
-      <meta charset="UTF-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <link rel="stylesheet" href="styles.css">
-      <script>
-          let current = 1;
-          let answer_array = [];
-          
-          function answer(choice) {
-            // Add to URL
-            const params = new URLSearchParams(window.location.search);
-            const prev = params.get('r') || '';
-            params.set('r', prev + choice);
-            history.replaceState(null, '', '?' + params.toString());
-            // append answer to some array or some string
-            // answer_array.append(choice)    
-          
-            // Hide current question
-            document.getElementById('q' + current).style.display = 'none';
-          
-            // Show next question
-            current++;
-            const next = document.getElementById('q' + current);
-            if (next) {
-              next.style.display = 'block';
-            } else {
-              // Optionally, go to results page
-              // window.location.href = 'answer.html?r=' + params.toString();
-              console.log('Quiz finished! URL:', params.toString());
-            }
-          }
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="styles.css">
+    <title>Cat MBTI Quiz</title>
+    <script type="module">
+        import { normalizeAnswers } from './mbti.js';
 
-          </script>             
-  </head>
+        const TOTAL_QUESTIONS = 12;
+        const STORAGE_KEY = 'catMbtiAnswers';
+        const RESULTS_PAGE = 'answer cattest.html';
+
+        let current = 1;
+        let answers = [];
+
+        function saveAnswers() {
+            const answerString = answers.join('');
+            sessionStorage.setItem(STORAGE_KEY, answerString);
+            const params = new URLSearchParams();
+            params.set('r', answerString);
+            history.replaceState(null, '', '?' + params.toString());
+            return answerString;
+        }
+
+        function hideAllQuestions() {
+            for (let i = 1; i <= TOTAL_QUESTIONS; i++) {
+                const el = document.getElementById('q' + i);
+                if (el) el.style.display = 'none';
+            }
+        }
+
+        function showQuestion(n) {
+            hideAllQuestions();
+            const el = document.getElementById('q' + n);
+            if (el) el.style.display = 'block';
+        }
+
+        function goToResults() {
+            const answerString = saveAnswers();
+            window.location.href = RESULTS_PAGE + '?r=' + encodeURIComponent(answerString);
+        }
+
+        function restoreProgress() {
+            const params = new URLSearchParams(window.location.search);
+            if (params.has('new')) {
+                sessionStorage.removeItem(STORAGE_KEY);
+                history.replaceState(null, '', window.location.pathname);
+                answers = [];
+                current = 1;
+                showQuestion(1);
+                return;
+            }
+
+            const fromUrl = params.get('r') || '';
+            const fromStorage = sessionStorage.getItem(STORAGE_KEY) || '';
+            const saved = fromUrl || fromStorage;
+            answers = normalizeAnswers(saved);
+
+            if (!answers.length) {
+                showQuestion(1);
+                return;
+            }
+
+            current = answers.length + 1;
+
+            if (answers.length >= TOTAL_QUESTIONS) {
+                goToResults();
+                return;
+            }
+
+            showQuestion(current);
+            updateProgress();
+        }
+
+        function updateProgress() {
+            const el = document.getElementById('progress');
+            if (el) {
+                const shown = Math.min(current, TOTAL_QUESTIONS);
+                el.textContent = `Question ${shown} of ${TOTAL_QUESTIONS}`;
+            }
+        }
+
+        function answer(choice) {
+            if (current > TOTAL_QUESTIONS) return;
+
+            answers.push(choice.toLowerCase());
+            saveAnswers();
+
+            current++;
+
+            if (current <= TOTAL_QUESTIONS) {
+                showQuestion(current);
+                updateProgress();
+            } else {
+                goToResults();
+            }
+        }
+
+        window.answer = answer;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            restoreProgress();
+            if (current <= TOTAL_QUESTIONS) updateProgress();
+        });
+    </script>
+</head>
 
 <body>
-    <div id="q1">
-        <h1> Question 1: Your Cat approaches you for... </h1>
-        <button class="left-screen-button" onclick="answer('a')">pets</button>
-        <button class="right-screen-button" onclick="answer('b')">foodgora</button>
-    </div> 
+    <p id="progress" class="quiz-progress">Question 1 of 12</p>
+
+    <div id="q1" style="display:none">
+        <h1>Question 1: How do you feel about strangers?</h1>
+        <button class="left-screen-button" onclick="answer('e')">I wanna sniff 'em!</button>
+        <button class="right-screen-button" onclick="answer('i')">Uhh... I'm gonna hide!!!</button>
+    </div>
 
     <div id="q2" style="display:none">
-        <h1> Question 2: Your Cat is.... </h1>
-        <button class="left-screen-button" onclick="answer('a')">straight</button>
-        <button class="right-screen-button" onclick="answer('b')">fruity</button>  
+        <h1>Question 2: How do you like to have fun?</h1>
+        <button class="left-screen-button" onclick="answer('e')">I like to chase and start fights :D</button>
+        <button class="right-screen-button" onclick="answer('i')">I found a new box and i'm gonna sit in it.</button>
     </div>
 
     <div id="q3" style="display:none">
-        <h1> Question 3: TBD... </h1>
-        <button class="left-screen-button" onclick="answer('a')">team gorus</button>
-        <button class="right-screen-button" onclick="answer('b')">team goomy</button>
-    </div> 
+        <h1>Question 3: In a cat cafe...</h1>
+        <button class="left-screen-button" onclick="answer('e')">I'd probably be in the front, so I can greet people!</button>
+        <button class="right-screen-button" onclick="answer('i')">I'm napping in the shadows.</button>
+    </div>
 
     <div id="q4" style="display:none">
-        <h1> Question 4: TBD... </h1>
-        <button class="left-screen-button" onclick="answer('a')">team gorus</button>
-        <button class="right-screen-button" onclick="answer('b')">team goomy</button>  
+        <h1>Question 4: When you receive a new toy...</h1>
+        <button class="left-screen-button" onclick="answer('s')">Attack!</button>
+        <button class="right-screen-button" onclick="answer('n')">Scared but…interested... should I touch it?!</button>
     </div>
 
     <div id="q5" style="display:none">
-        <h1> Question 5: TBD... </h1>
-        <button class="left-screen-button" onclick="answer('a')">goom</button>
-        <button class="right-screen-button" onclick="answer('b')">foodgora</button>
-    </div> 
+        <h1>Question 5: I observe that doing the correct trick will give me treats.</h1>
+        <button class="left-screen-button" onclick="answer('s')">So I'll do it again!</button>
+        <button class="right-screen-button" onclick="answer('n')">What if I twirl and do something majestic?</button>
+    </div>
 
     <div id="q6" style="display:none">
-        <h1> Question 6: TBD.... </h1>
-        <button class="left-screen-button" onclick="answer('a')">straight</button>
-        <button class="right-screen-button" onclick="answer('b')">fruity</button>  
+        <h1>Question 6: What is your play-style?</h1>
+        <button class="left-screen-button" onclick="answer('s')">Born to hunt!</button>
+        <button class="right-screen-button" onclick="answer('n')">Check out this new spin combo!</button>
     </div>
 
     <div id="q7" style="display:none">
-        <h1> Question 7: TBD... </h1>
-        <button class="left-screen-button" onclick="answer('a')">team gorus</button>
-        <button class="right-screen-button" onclick="answer('b')">team goomy</button>
-    </div> 
-
-    <div id="q8" style="display:none">
-        <h1> Question 8: TBD... </h1>
-        <button class="left-screen-button" onclick="answer('a')">team gorus</button>
-        <button class="right-screen-button" onclick="answer('b')">team goomy</button>  
+        <h1>Question 7: What do you do when someone is sad?</h1>
+        <button class="left-screen-button" onclick="answer('t')">I will stare... and think.</button>
+        <button class="right-screen-button" onclick="answer('f')">I'm going to make sure they're okay.</button>
     </div>
 
-</body> 
+    <div id="q8" style="display:none">
+        <h1>Question 8: When I'm lonely...</h1>
+        <button class="left-screen-button" onclick="answer('t')">I will play or nap.</button>
+        <button class="right-screen-button" onclick="answer('f')">I cry for attention</button>
+    </div>
 
+    <div id="q9" style="display:none">
+        <h1>Question 9: In the nighttime,</h1>
+        <button class="left-screen-button" onclick="answer('t')">I do my nightly routine of zoomies!</button>
+        <button class="right-screen-button" onclick="answer('f')">I'm eager to snuggle up with my owners</button>
+    </div>
 
+    <div id="q10" style="display:none">
+        <h1>Question 10: The cat carrier is outside...</h1>
+        <button class="left-screen-button" onclick="answer('j')">No!!! Without warning?!</button>
+        <button class="right-screen-button" onclick="answer('p')">Ok sure! Where are we goin'?</button>
+    </div>
+
+    <div id="q11" style="display:none">
+        <h1>Question 11: In a new environment...</h1>
+        <button class="left-screen-button" onclick="answer('j')">I'll find my favorite spots then relax.</button>
+        <button class="right-screen-button" onclick="answer('p')">I'll just adapt gradually!</button>
+    </div>
+
+    <div id="q12" style="display:none">
+        <h1>Question 12: How are you with feeder bots?</h1>
+        <button class="left-screen-button" onclick="answer('j')">I'm going to sit next to it early!</button>
+        <button class="right-screen-button" onclick="answer('p')">I'm happy whenever I hear the noise!</button>
+    </div>
+</body>
+</html>

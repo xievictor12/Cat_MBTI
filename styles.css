@@ -45,13 +45,26 @@ body {
     box-shadow: 0 9px #999;
 }
 
-.button:active {
+.startbutton:active {
     box-shadow: 0 5px #666;
     transform: translateY(4px);
 }
 
 
 /* PART 2: QUIZ.html */
+
+.quiz-progress {
+    position: fixed;
+    top: 1rem;
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+    padding: 0.5rem 1rem;
+    background: rgba(255, 255, 255, 0.9);
+    border-radius: 8px;
+    font-size: 14px;
+    z-index: 100;
+}
 
 .question {
     text-align: center;
@@ -141,9 +154,6 @@ body {
     overflow: hidden;
 }
 
-
-}
-
 .overlay {
     width: 400px;
     height: auto;
@@ -151,4 +161,127 @@ body {
     max-height: 100%;
     /* fit within slot */
     object-fit: contain;
+}
+
+/* PART 4: answer cattest.html (results) */
+
+.result-hero {
+    height: 33vh;
+    min-height: 240px;
+    display: flex;
+    flex-direction: column;
+    text-align: center;
+}
+
+.result-header {
+    flex-shrink: 0;
+    padding: 1rem 1rem 0;
+    margin-bottom: 1rem;
+}
+
+.result-header p {
+    margin: 0;
+    font-size: larger;
+    font-family: 'Courier New', Courier, monospace;
+}
+
+.result-type {
+    font-size: 32px;
+    margin-top: 0.25rem;
+}
+
+#cat-viewport {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    position: relative;
+}
+
+#cat-viewport canvas {
+    display: block;
+    margin: 0 auto;
+}
+
+.result-body {
+    text-align: center;
+    padding: 1rem 1rem 2rem;
+}
+
+.result-card {
+    max-width: 420px;
+    margin: 0 auto 1rem;
+    padding: 1.25rem 1.5rem;
+    background: rgba(255, 255, 255, 0.88);
+    border-radius: 16px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    text-align: left;
+}
+
+.result-card h2 {
+    margin: 0 0 0.75rem;
+    font-size: 0.85rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #64748b;
+    text-align: center;
+}
+
+#mbti-breakdown {
+    display: grid;
+    gap: 0.45rem;
+}
+
+#mbti-breakdown .mbti-row {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.95rem;
+}
+
+#mbti-breakdown .pair-label {
+    color: #94a3b8;
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-align: center;
+}
+
+#mbti-breakdown .side {
+    padding: 0.35rem 0.5rem;
+    border-radius: 8px;
+    background: #f1f5f9;
+    text-align: center;
+}
+
+#mbti-breakdown .side.winner {
+    background: #ccfbf1;
+    color: #0f766e;
+    font-weight: 700;
+}
+
+.result-body .startbutton {
+    margin-top: 0.5rem;
+}
+
+.result-home-link {
+    display: inline-block;
+    margin-top: 0.75rem;
+    font-size: 14px;
+    color: #333;
+}
+
+#result-loading {
+    font-size: 14px;
+    padding: 0.5rem;
+}
+
+#result-error {
+    display: none;
+    margin: 1rem auto;
+    max-width: 420px;
+    padding: 0.5rem 1rem;
+    background: rgba(255, 255, 255, 0.9);
+    border-radius: 8px;
+    font-size: 14px;
+    text-align: center;
 }

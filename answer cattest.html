@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="styles.css">
+    <title>Your Cat MBTI Result</title>
+</head>
+
+<body style="
+    background-image: url('img/blue_cloud_background.jpg');
+    background-size: cover;
+    background-repeat: no-repeat;
+    background-position: center;
+">
+
+    <section class="result-hero">
+        <div class="result-header">
+            <p>CONGRATS!</p>
+            <p>Your cat is:</p>
+            <p class="result-type" id="mbti-type">????</p>
+        </div>
+        <div id="cat-viewport"></div>
+        <p id="result-loading">Loading your cat…</p>
+    </section>
+
+    <section class="result-body">
+        <div class="result-card">
+            <h2>Personality breakdown</h2>
+            <div id="mbti-breakdown"></div>
+        </div>
+        <a class="startbutton" href="quiz.html?new=1">Retake quiz</a>
+        <br>
+        <a class="result-home-link" href="index.html">Back home</a>
+    </section>
+
+    <div id="result-error"></div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+        import { computeMbti, outfitForMbti } from './mbti.js';
+
+        const MODEL_PATH = 'models/mbti catsblend.glb';
+        const BASE_MATS = new Set(['cat', 'eyeball', 'pupil.001', 'dose']);
+        const MAIN_CAT_X_MIN = 10.5;
+        const MAIN_CAT_X_MAX = 13.5;
+        const CAMERA_ZOOM = 0.68;
+
+        const viewportEl = document.getElementById('cat-viewport');
+        const loadingEl = document.getElementById('result-loading');
+        const errorEl = document.getElementById('result-error');
+        const mbtiTypeEl = document.getElementById('mbti-type');
+        const mbtiBreakdownEl = document.getElementById('mbti-breakdown');
+
+        const groups = { base: [], hat: {}, body: {}, shoes: {}, prop: {} };
+        let rootModel = null;
+        let mbti = null;
+        let personalities = [];
+        let personalityIndex = 0;
+
+        function renderMbtiBreakdown(dim) {
+            const leftClass = dim.letter === dim.positive ? 'winner' : '';
+            const rightClass = dim.letter === dim.negative ? 'winner' : '';
+            return `
+                <div class="mbti-row">
+                    <span class="side ${leftClass}">${dim.positive} · ${dim.positiveCount}</span>
+                    <span class="pair-label">${dim.pair}</span>
+                    <span class="side ${rightClass}">${dim.negative} · ${dim.negativeCount}</span>
+                </div>
+            `;
+        }
+
+        function loadMbtiResult() {
+            const params = new URLSearchParams(window.location.search);
+            const fromUrl = params.get('r') || '';
+            const fromStorage = sessionStorage.getItem('catMbtiAnswers') || '';
+            const answers = fromUrl || fromStorage;
+
+            mbti = computeMbti(answers);
+            mbtiTypeEl.textContent = mbti.type || '????';
+            mbtiBreakdownEl.innerHTML = mbti.letters.map(renderMbtiBreakdown).join('');
+            return mbti;
+        }
+
+        function showError(msg) {
+            errorEl.style.display = 'block';
+            errorEl.textContent = msg;
+            loadingEl.style.display = 'none';
+        }
+
+        function getMaterialNames(obj) {
+            const names = new Set();
+            obj.traverse((o) => {
+                if (!o.isMesh || !o.material) return;
+                const mats = Array.isArray(o.material) ? o.material : [o.material];
+                for (const m of mats) {
+                    if (m?.name) names.add(m.name);
+                }
+            });
+            return [...names];
+        }
+
+        function classifyPart(obj) {
+            const names = getMaterialNames(obj);
+            if (names.some((n) => BASE_MATS.has(n))) return { kind: 'base' };
+
+            for (const name of names) {
+                const match = name.match(/^(.+?) (Hat|Body|Shoes|Prop)$/);
+                if (match) {
+                    return { kind: 'outfit', slot: match[2].toLowerCase(), variant: match[1] };
+                }
+            }
+            return { kind: 'other' };
+        }
+
+        function collectTopParts(scene) {
+            return scene.children.filter((child) => {
+                let hasMesh = false;
+                child.traverse((o) => { if (o.isMesh) hasMesh = true; });
+                return hasMesh;
+            });
+        }
+
+        function storeOriginalTransform(obj) {
+            obj.userData.origPosition = obj.position.clone();
+            obj.userData.origQuaternion = obj.quaternion.clone();
+            obj.userData.origScale = obj.scale.clone();
+        }
+
+        function resetTransform(obj) {
+            if (!obj.userData.origPosition) return;
+            obj.position.copy(obj.userData.origPosition);
+            obj.quaternion.copy(obj.userData.origQuaternion);
+            obj.scale.copy(obj.userData.origScale);
+        }
+
+        function getCatBox() {
+            const box = new THREE.Box3();
+            for (const obj of groups.base) {
+                if (obj.visible) box.expandByObject(obj);
+            }
+            return box;
+        }
+
+        function getCatCenter() {
+            const box = getCatBox();
+            return box.isEmpty() ? new THREE.Vector3() : box.getCenter(new THREE.Vector3());
+        }
+
+        function getObjectBox(objects) {
+            const box = new THREE.Box3();
+            for (const obj of objects) {
+                resetTransform(obj);
+                box.expandByObject(obj);
+            }
+            return box;
+        }
+
+        /** Slide the full outfit onto the cat horizontally; leave Y as authored. */
+        function alignOutfitToCat(objects) {
+            if (!objects.length) return;
+
+            const catCenter = getCatCenter();
+            const outfitBox = getObjectBox(objects);
+            if (outfitBox.isEmpty()) return;
+
+            const outfitCenter = outfitBox.getCenter(new THREE.Vector3());
+            const dx = catCenter.x - outfitCenter.x;
+            const dz = catCenter.z - outfitCenter.z;
+
+            for (const obj of objects) {
+                resetTransform(obj);
+                obj.visible = true;
+                obj.position.x += dx;
+                obj.position.z += dz;
+            }
+        }
+
+        function centerSceneOnCat() {
+            const shift = getCatCenter().negate();
+            for (const part of groups.base) {
+                part.position.add(shift);
+                part.userData.origPosition.add(shift);
+            }
+        }
+
+        function variantNames(slot) {
+            return Object.keys(groups[slot]).sort();
+        }
+
+        function hideAllOutfits() {
+            for (const slot of ['hat', 'body', 'shoes', 'prop']) {
+                for (const name of Object.keys(groups[slot])) {
+                    for (const obj of groups[slot][name]) {
+                        resetTransform(obj);
+                        obj.visible = false;
+                    }
+                }
+            }
+        }
+
+        function showPersonality(personality) {
+            for (const obj of groups.base) obj.visible = true;
+            hideAllOutfits();
+
+            const outfitPieces = [];
+            for (const slot of ['hat', 'body', 'shoes', 'prop']) {
+                const objects = groups[slot][personality];
+                if (objects) outfitPieces.push(...objects);
+            }
+            alignOutfitToCat(outfitPieces);
+
+            frameCamera();
+        }
+
+        function showPersonalityByIndex(index) {
+            if (!personalities.length) return;
+            personalityIndex = ((index % personalities.length) + personalities.length) % personalities.length;
+            showPersonality(personalities[personalityIndex]);
+        }
+
+        function stepPersonality(delta) {
+            showPersonalityByIndex(personalityIndex + delta);
+        }
+
+        function frameCamera() {
+            if (!rootModel) return;
+
+            const catBox = getCatBox();
+            if (catBox.isEmpty()) return;
+
+            const catCenter = catBox.getCenter(new THREE.Vector3());
+
+            const viewBox = catBox.clone();
+            rootModel.traverse((o) => {
+                if (o.visible && o.isMesh) viewBox.expandByObject(o);
+            });
+
+            const size = viewBox.getSize(new THREE.Vector3());
+            const maxDim = Math.max(size.x, size.y, size.z, 0.5);
+            const distance = maxDim / (2 * Math.tan((camera.fov * Math.PI) / 360)) * CAMERA_ZOOM;
+
+            camera.position.set(catCenter.x, catCenter.y + size.y * 0.02, catCenter.z + distance);
+            camera.lookAt(catCenter);
+            camera.near = Math.max(distance / 200, 0.01);
+            camera.far = distance * 200;
+            camera.updateProjectionMatrix();
+        }
+
+        function viewportSize() {
+            return {
+                width: viewportEl.clientWidth,
+                height: viewportEl.clientHeight,
+            };
+        }
+
+        function resizeRenderer() {
+            const { width, height } = viewportSize();
+            if (!width || !height) return false;
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+            renderer.setSize(width, height);
+            frameCamera();
+            return true;
+        }
+
+        loadMbtiResult();
+
+        const scene = new THREE.Scene();
+        scene.background = null;
+
+        const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 10000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+        scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+        const keyLight = new THREE.DirectionalLight(0xffffff, 1.2);
+        keyLight.position.set(2, 4, 5);
+        scene.add(keyLight);
+        const fillLight = new THREE.DirectionalLight(0xffffff, 0.45);
+        fillLight.position.set(-3, 1, 2);
+        scene.add(fillLight);
+
+        viewportEl.appendChild(renderer.domElement);
+
+        function startWhenReady() {
+            if (!resizeRenderer()) {
+                requestAnimationFrame(startWhenReady);
+                return;
+            }
+            loadModel();
+        }
+
+        function loadModel() {
+        new GLTFLoader().load(
+            MODEL_PATH,
+            (gltf) => {
+                rootModel = gltf.scene;
+                scene.add(rootModel);
+
+                const parts = collectTopParts(rootModel);
+                for (const part of parts) storeOriginalTransform(part);
+
+                for (const part of parts) {
+                    const info = classifyPart(part);
+
+                    if (info.kind === 'base') {
+                        const x = part.userData.origPosition.x;
+                        if (x >= MAIN_CAT_X_MIN && x <= MAIN_CAT_X_MAX) {
+                            groups.base.push(part);
+                        } else {
+                            part.visible = false;
+                        }
+                        continue;
+                    }
+
+                    if (info.kind === 'outfit') {
+                        const { slot, variant } = info;
+                        if (!groups[slot][variant]) groups[slot][variant] = [];
+                        groups[slot][variant].push(part);
+                        part.visible = false;
+                        continue;
+                    }
+
+                    part.visible = false;
+                }
+
+                centerSceneOnCat();
+
+                personalities = variantNames('hat');
+                personalityIndex = 0;
+
+                if (mbti?.complete) {
+                    const match = outfitForMbti(mbti.type, personalities);
+                    if (match?.index >= 0) personalityIndex = match.index;
+                }
+
+                if (personalities.length) {
+                    showPersonalityByIndex(personalityIndex);
+                } else {
+                    frameCamera();
+                }
+
+                loadingEl.style.display = 'none';
+            },
+            undefined,
+            (err) => {
+                showError('Could not load your cat. Run a local server and try again.');
+                console.error(err);
+            }
+        );
+        }
+
+        startWhenReady();
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft') stepPersonality(-1);
+            if (e.key === 'ArrowRight') stepPersonality(1);
+        });
+
+        function animate() {
+            requestAnimationFrame(animate);
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        window.addEventListener('resize', () => {
+            resizeRenderer();
+        });
+    </script>
+</body>
+
+</html>
