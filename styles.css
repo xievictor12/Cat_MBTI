@@ -163,11 +163,11 @@ body {
     object-fit: contain;
 }
 
-/* PART 4: answer cattest.html (results) */
+/* PART 4: answer.html (results) */
 
 .result-hero {
-    height: 33vh;
-    min-height: 240px;
+    height: 42vh;
+    min-height: 320px;
     display: flex;
     flex-direction: column;
     text-align: center;
@@ -175,24 +175,28 @@ body {
 
 .result-header {
     flex-shrink: 0;
-    padding: 1rem 1rem 0;
-    margin-bottom: 1rem;
+    padding: 0.75rem 1rem 0;
+    margin-bottom: 0.35rem;
 }
 
 .result-header p {
     margin: 0;
     font-size: larger;
     font-family: 'Courier New', Courier, monospace;
+    line-height: 1.2;
 }
 
 .result-type {
-    font-size: 32px;
-    margin-top: 0.25rem;
+    font-size: clamp(3rem, 11vw, 4.75rem);
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    line-height: 1;
+    margin: 0.35rem 0 0;
 }
 
 #cat-viewport {
     flex: 1;
-    min-height: 0;
+    min-height: 220px;
     width: 100%;
     position: relative;
 }
