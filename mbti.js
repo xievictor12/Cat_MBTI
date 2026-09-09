@@ -7,25 +7,33 @@ export const MBTI_DIMENSIONS = [
     { pair: 'JP', positive: 'j', negative: 'p', questions: [9, 10, 11] },
 ];
 
-/** Maps each 4-letter type to an outfit personality in the GLB. Edit as needed. */
-export const MBTI_TO_OUTFIT = {
-    INTJ: 'Logical',
-    INTP: 'Logical',
-    ENTJ: 'Boss',
-    ENTP: 'Surprise',
-    INFJ: 'Artsy',
-    INFP: 'Coy',
-    ENFJ: 'Bright',
-    ENFP: 'Goofy',
-    ISTJ: 'Boss',
-    ISFJ: 'Bright',
-    ESTJ: 'Boss',
-    ESFJ: 'Goofy',
-    ISTP: 'Moody',
-    ISFP: 'Coy',
-    ESTP: 'Surprise',
-    ESFP: 'Goofy',
+/** Winning letter → outfit family in the GLB. */
+export const LETTER_TO_OUTFIT = {
+    E: 'Goofy',
+    I: 'Coy',
+    N: 'Artsy',
+    S: 'Bright',
+    F: 'Moody',
+    T: 'Logical',
+    P: 'Surprise',
+    J: 'Boss',
 };
+
+export const OUTFIT_SLOTS = ['hat', 'body', 'shoes', 'prop'];
+
+export const SLOT_LABELS = {
+    hat: 'hat',
+    body: 'shirt',
+    shoes: 'shoes',
+    prop: 'prop',
+};
+
+export function scorePercent(count) {
+    const n = Number(count) || 0;
+    if (n <= 0) return 0;
+    if (n >= 3) return 100;
+    return Math.round((n / 3) * 100);
+}
 
 export function normalizeAnswers(raw) {
     if (!raw) return [];
@@ -63,21 +71,74 @@ export function computeMbti(rawAnswers) {
     };
 }
 
-export function outfitForMbti(type, availablePersonalities = []) {
-    const mapped = MBTI_TO_OUTFIT[type?.toUpperCase()];
-    if (!mapped) return null;
-    if (!availablePersonalities.length) return mapped;
+function hashString(str) {
+    let hash = 2166136261;
+    const text = String(str);
+    for (let i = 0; i < text.length; i += 1) {
+        hash ^= text.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+    }
+    return hash >>> 0;
+}
 
-    const index = availablePersonalities.indexOf(mapped);
-    return index >= 0 ? { name: mapped, index } : null;
+function rng(seed) {
+    let state = seed >>> 0;
+    return () => {
+        state = (state + 0x6D2B79F5) >>> 0;
+        let t = Math.imul(state ^ (state >>> 15), state | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+function shuffle(items, random) {
+    const next = items.slice();
+    for (let i = next.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(random() * (i + 1));
+        [next[i], next[j]] = [next[j], next[i]];
+    }
+    return next;
+}
+
+/**
+ * Each winning letter contributes one random slot from its outfit.
+ * The other letters fill the remaining hat / body / shoes / prop slots.
+ * Same type + seed always produces the same mix; offset re-rolls it.
+ */
+export function mixOutfitForMbti(type, seed = '', offset = 0) {
+    const letters = String(type || '')
+        .toUpperCase()
+        .split('')
+        .filter((letter) => LETTER_TO_OUTFIT[letter]);
+
+    const mix = { hat: null, body: null, shoes: null, prop: null };
+    const assignments = [];
+    if (!letters.length) return { mix, assignments };
+
+    const random = rng(hashString(`${seed}|${String(type).toUpperCase()}|${offset}`));
+    const slots = shuffle(OUTFIT_SLOTS, random);
+
+    letters.forEach((letter, index) => {
+        const slot = slots[index];
+        const family = LETTER_TO_OUTFIT[letter];
+        if (slot && family) {
+            mix[slot] = family;
+            assignments.push({ letter, family, slot });
+        }
+    });
+
+    return { mix, assignments };
 }
 
 if (typeof window !== 'undefined') {
     window.CatMbti = {
         MBTI_DIMENSIONS,
-        MBTI_TO_OUTFIT,
+        LETTER_TO_OUTFIT,
+        OUTFIT_SLOTS,
+        SLOT_LABELS,
+        scorePercent,
         normalizeAnswers,
         computeMbti,
-        outfitForMbti,
+        mixOutfitForMbti,
     };
 }

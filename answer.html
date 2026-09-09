@@ -4,17 +4,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=15">
     <title>Your Cat MBTI Result</title>
 </head>
 
-<body style="
-    background-image: url('img/blue_cloud_background.jpg');
-    background-size: cover;
-    background-repeat: no-repeat;
-    background-position: center;
-">
-
+<body class="sketch-page sketch-page-clouds">
+    <div class="sketch-inner">
     <section class="result-hero">
         <div class="result-header">
             <p>CONGRATS!</p>
@@ -36,6 +31,7 @@
     </section>
 
     <div id="result-error"></div>
+    </div>
 
     <script type="importmap">
         {
@@ -49,20 +45,22 @@
     <script type="module">
         import * as THREE from 'three';
         import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-        import { computeMbti, outfitForMbti } from './mbti.js';
+        import { computeMbti, mixOutfitForMbti, SLOT_LABELS, scorePercent } from './mbti.js?v=14';
 
-        const MODEL_PATH = 'models/cats 2.glb';
+        const MODEL_PATH = 'models/mbti cats 3.glb';
         const BASE_MATS = new Set(['cat', 'eyeball', 'pupil.001', 'dose']);
-        const MAIN_CAT_X_MIN = 9.0;
-        const MAIN_CAT_X_MAX = 11.5;
-        const CAMERA_ZOOM = 1.56;
-        const OUTFIT_NUDGE_X = -0.15;
+        const CAMERA_ZOOM = 1.28;
+        const CAMERA_YAW = 0.55;
+        const CAMERA_PITCH = 0.42;
 
+        const SLOTS = ['hat', 'body', 'shoes', 'prop'];
         const groups = { base: [], hat: {}, body: {}, shoes: {}, prop: {} };
         let rootModel = null;
         let mbti = null;
-        let personalities = [];
-        let personalityIndex = 0;
+        let quizAnswers = '';
+        let mixOffset = 0;
+        let currentOutfitPieces = [];
+        let iconRenderer = null;
 
         const viewportEl = document.getElementById('cat-viewport');
         const loadingEl = document.getElementById('result-loading');
@@ -70,16 +68,34 @@
         const mbtiTypeEl = document.getElementById('mbti-type');
         const mbtiBreakdownEl = document.getElementById('mbti-breakdown');
 
-        function renderMbtiBreakdown(dim) {
+        function renderMbtiBreakdown(dim, assignment) {
             const leftClass = dim.letter === dim.positive ? 'winner' : '';
             const rightClass = dim.letter === dim.negative ? 'winner' : '';
+            const pieceName = assignment
+                ? `${assignment.family} ${SLOT_LABELS[assignment.slot] || assignment.slot}`
+                : '';
+            const pieceHtml = assignment ? `
+                <span class="piece">
+                    <canvas class="piece-icon" width="80" height="80" data-letter="${assignment.letter}" hidden></canvas>
+                    <span class="piece-name">${pieceName}</span>
+                </span>
+            ` : `<span class="piece"><span class="piece-name"></span></span>`;
             return `
                 <div class="mbti-row">
-                    <span class="side ${leftClass}">${dim.positive} · ${dim.positiveCount}</span>
-                    <span class="pair-label">${dim.pair}</span>
-                    <span class="side ${rightClass}">${dim.negative} · ${dim.negativeCount}</span>
+                    <span class="side ${leftClass}">${dim.positive} ${scorePercent(dim.positiveCount)}%</span>
+                    ${pieceHtml}
+                    <span class="side ${rightClass}">${dim.negative} ${scorePercent(dim.negativeCount)}%</span>
                 </div>
             `;
+        }
+
+        function paintBreakdown(assignments = []) {
+            if (!mbti?.letters) return;
+            const byLetter = Object.fromEntries(assignments.map((item) => [item.letter, item]));
+            mbtiBreakdownEl.innerHTML = mbti.letters
+                .map((dim) => renderMbtiBreakdown(dim, byLetter[dim.letter]))
+                .join('');
+            if (assignments.length) renderBreakdownIcons(assignments);
         }
 
         function loadMbtiResult() {
@@ -87,10 +103,11 @@
             const fromUrl = params.get('r') || '';
             const fromStorage = sessionStorage.getItem('catMbtiAnswers') || '';
             const answers = fromUrl || fromStorage;
+            quizAnswers = answers;
 
             mbti = computeMbti(answers);
             mbtiTypeEl.textContent = mbti.type || '????';
-            mbtiBreakdownEl.innerHTML = mbti.letters.map(renderMbtiBreakdown).join('');
+            paintBreakdown();
             return mbti;
         }
 
@@ -112,7 +129,14 @@
             return [...names];
         }
 
+        function isMainCatPart(obj) {
+            const name = `${obj.name || ''} ${obj.userData?.name || ''}`;
+            return /Main[_\s]/i.test(name);
+        }
+
         function classifyPart(obj) {
+            if (isMainCatPart(obj)) return { kind: 'base' };
+
             const names = getMaterialNames(obj);
             if (names.some((n) => BASE_MATS.has(n))) return { kind: 'base' };
 
@@ -148,9 +172,13 @@
 
         function getCatBox() {
             const box = new THREE.Box3();
-            for (const obj of groups.base) {
-                if (obj.visible) box.expandByObject(obj);
-            }
+            const add = (obj) => {
+                if (!obj.visible) return;
+                obj.updateWorldMatrix(true, true);
+                box.expandByObject(obj);
+            };
+            for (const obj of groups.base) add(obj);
+            for (const obj of currentOutfitPieces) add(obj);
             return box;
         }
 
@@ -159,88 +187,26 @@
             return box.isEmpty() ? new THREE.Vector3() : box.getCenter(new THREE.Vector3());
         }
 
-        function getCatAlignPoint() {
-            const box = getCatBox();
-            if (box.isEmpty()) return new THREE.Vector3();
-
-            const point = box.getCenter(new THREE.Vector3());
-            let sumX = 0;
-            let count = 0;
+        /** Prefer Main Body so the rotated head's AABB doesn't pull the camera sideways. */
+        function getCatFocusPoint() {
             for (const part of groups.base) {
                 if (!part.visible) continue;
-                sumX += part.userData.origPosition.x;
-                count += 1;
+                const name = `${part.name || ''} ${part.userData?.name || ''}`;
+                if (/Main[_\s]Body/i.test(name)) {
+                    const p = new THREE.Vector3();
+                    part.getWorldPosition(p);
+                    return p;
+                }
             }
-            if (count) point.x = sumX / count;
-            return point;
+            return getCatCenter();
         }
 
-        function getOutfitAnchorObjects(allObjects) {
-            const body = allObjects.filter((obj) =>
-                getMaterialNames(obj).some((n) => n.endsWith(' Body'))
-            );
-            if (body.length) return body;
-
-            const core = allObjects.filter((obj) =>
-                !getMaterialNames(obj).some((n) => n.endsWith(' Prop'))
-            );
-            return core.length ? core : allObjects;
-        }
-
-        function getNodeAnchor(objects) {
-            const anchor = new THREE.Vector3();
-            if (!objects.length) return anchor;
-            for (const obj of objects) {
-                resetTransform(obj);
-                anchor.add(obj.userData.origPosition);
-            }
-            return anchor.divideScalar(objects.length);
-        }
-
-        /** Slide whole outfit together (node anchor, X only), then rotate all pieces by head yaw. */
-        function alignOutfitToCat(allObjects) {
-            if (!allObjects.length) return;
-
-            const catParts = groups.base.filter((p) => p.visible);
-            const catCenter = getCatAlignPoint();
-            const yaw = getCatHeadYaw(catParts);
-            const anchor = getNodeAnchor(getOutfitAnchorObjects(allObjects));
-            const dx = catCenter.x - anchor.x + OUTFIT_NUDGE_X;
-
+        function showOutfitPieces(allObjects) {
             for (const obj of allObjects) {
                 resetTransform(obj);
                 setPartVisible(obj, true);
-                obj.position.x += dx;
             }
-
-            rotateOutfitY(allObjects, catCenter, yaw);
             preparePropMeshes(allObjects);
-        }
-
-        /** Head yaw from the eyeball part (~30° on Cat B). */
-        function getCatHeadYaw(catParts) {
-            for (const part of catParts) {
-                const names = getMaterialNames(part);
-                if (!names.includes('eyeball') && !names.includes('pupil.001')) continue;
-                const q = part.userData.origQuaternion;
-                return 2 * Math.atan2(q.y, q.w);
-            }
-            return 0;
-        }
-
-        function rotateOutfitY(objects, center, angle) {
-            if (Math.abs(angle) < 0.02) return;
-            const rot = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), angle);
-            for (const obj of objects) {
-                obj.position.sub(center);
-                obj.position.applyQuaternion(rot);
-                obj.position.add(center);
-                obj.quaternion.premultiply(rot);
-            }
-        }
-
-        function variantNames(slot) {
-            return Object.keys(groups[slot]).sort();
         }
 
         function setPartVisible(obj, visible) {
@@ -266,7 +232,7 @@
         }
 
         function hideAllOutfits() {
-            for (const slot of ['hat', 'body', 'shoes', 'prop']) {
+            for (const slot of SLOTS) {
                 for (const name of Object.keys(groups[slot])) {
                     for (const obj of groups[slot][name]) {
                         resetTransform(obj);
@@ -276,35 +242,126 @@
             }
         }
 
-        function showPersonality(personality) {
+        function piecesForMix(mix) {
+            const pieces = [];
+            const families = [...new Set(SLOTS.map((slot) => mix[slot]).filter(Boolean))];
+
+            for (const slot of SLOTS) {
+                const preferred = mix[slot] && groups[slot][mix[slot]];
+                if (preferred?.length) {
+                    pieces.push(...preferred);
+                    continue;
+                }
+                for (const name of families) {
+                    const fallback = groups[slot][name];
+                    if (fallback?.length) {
+                        pieces.push(...fallback);
+                        break;
+                    }
+                }
+            }
+            return pieces;
+        }
+
+        function getIconRenderer() {
+            if (iconRenderer) return iconRenderer;
+            iconRenderer = new THREE.WebGLRenderer({
+                antialias: true,
+                alpha: true,
+                preserveDrawingBuffer: true,
+            });
+            iconRenderer.setPixelRatio(1);
+            iconRenderer.setClearColor(0x000000, 0);
+            iconRenderer.setSize(80, 80, false);
+            return iconRenderer;
+        }
+
+        function renderPieceIcon(objects, canvas) {
+            if (!objects?.length || !canvas) return false;
+
+            const scene = new THREE.Scene();
+            const box = new THREE.Box3();
+
+            for (const obj of objects) {
+                const clone = obj.clone(true);
+                if (obj.userData.origPosition) {
+                    clone.position.copy(obj.userData.origPosition);
+                    clone.quaternion.copy(obj.userData.origQuaternion);
+                    clone.scale.copy(obj.userData.origScale);
+                }
+                clone.visible = true;
+                clone.traverse((child) => { child.visible = true; });
+                scene.add(clone);
+                clone.updateWorldMatrix(true, true);
+                box.expandByObject(clone);
+            }
+
+            if (box.isEmpty()) return false;
+
+            scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+            const key = new THREE.DirectionalLight(0xffffff, 1.1);
+            key.position.set(-1.4, 2.4, 2.8);
+            scene.add(key);
+
+            const size = box.getSize(new THREE.Vector3());
+            const center = box.getCenter(new THREE.Vector3());
+            const span = Math.max(size.x, size.y, size.z, 0.2);
+            const camera = new THREE.PerspectiveCamera(32, 1, 0.01, 1000);
+            const distance = span / (2 * Math.tan((camera.fov * Math.PI) / 360)) * 1.35;
+            camera.position.set(center.x + span * 0.28, center.y + span * 0.22, center.z + distance);
+            camera.lookAt(center);
+
+            const renderer = getIconRenderer();
+            renderer.render(scene, camera);
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(renderer.domElement, 0, 0, canvas.width, canvas.height);
+            while (scene.children.length) scene.remove(scene.children[0]);
+            return true;
+        }
+
+        function renderBreakdownIcons(assignments) {
+            for (const item of assignments) {
+                const canvas = mbtiBreakdownEl.querySelector(`canvas.piece-icon[data-letter="${item.letter}"]`);
+                const pieces = groups[item.slot]?.[item.family];
+                if (!canvas || !pieces?.length) continue;
+                try {
+                    const ok = renderPieceIcon(pieces, canvas);
+                    canvas.hidden = !ok;
+                } catch (err) {
+                    canvas.hidden = true;
+                    console.warn('Could not render piece icon', item, err);
+                }
+            }
+        }
+
+        function showOutfitMix(mix) {
             for (const obj of groups.base) {
                 resetTransform(obj);
                 obj.visible = true;
             }
             hideAllOutfits();
 
-            const outfitPieces = [];
-            for (const slot of ['hat', 'body', 'shoes', 'prop']) {
-                const objects = groups[slot][personality];
-                if (objects?.length) outfitPieces.push(...objects);
-            }
-            alignOutfitToCat(outfitPieces);
+            const outfitPieces = piecesForMix(mix);
+            currentOutfitPieces = outfitPieces;
+            showOutfitPieces(outfitPieces);
 
-            const shift = getCatCenter().negate();
+            const shift = getCatFocusPoint().negate();
             for (const part of groups.base) part.position.add(shift);
             for (const obj of outfitPieces) obj.position.add(shift);
 
             frameCamera();
         }
 
-        function showPersonalityByIndex(index) {
-            if (!personalities.length) return;
-            personalityIndex = ((index % personalities.length) + personalities.length) % personalities.length;
-            showPersonality(personalities[personalityIndex]);
+        function showCurrentMix() {
+            const { mix, assignments } = mixOutfitForMbti(mbti?.type, quizAnswers, mixOffset);
+            showOutfitMix(mix);
+            paintBreakdown(assignments);
         }
 
-        function stepPersonality(delta) {
-            showPersonalityByIndex(personalityIndex + delta);
+        function stepMix(delta) {
+            mixOffset += delta;
+            showCurrentMix();
         }
 
         function frameCamera() {
@@ -313,19 +370,17 @@
             const catBox = getCatBox();
             if (catBox.isEmpty()) return;
 
-            const catParts = groups.base.filter((p) => p.visible);
-            const center = catBox.getCenter(new THREE.Vector3());
             const size = catBox.getSize(new THREE.Vector3());
-            const maxDim = Math.max(size.x, size.y, size.z, 0.5);
-            const distance = maxDim / (2 * Math.tan((camera.fov * Math.PI) / 360)) * CAMERA_ZOOM;
-            const headYaw = getCatHeadYaw(catParts);
-            const target = center.clone();
-            target.y += size.y * 0.04;
+            const focus = getCatFocusPoint();
+            const boxCenter = catBox.getCenter(new THREE.Vector3());
+            const fitHeight = Math.max(size.y, 0.5);
+            const distance = fitHeight / (2 * Math.tan((camera.fov * Math.PI) / 360)) * CAMERA_ZOOM;
+            const target = new THREE.Vector3(focus.x, boxCenter.y - size.y * 0.02, focus.z);
 
             camera.position.set(
-                center.x + Math.sin(headYaw) * distance,
-                center.y + size.y * 0.08,
-                center.z + Math.cos(headYaw) * distance
+                target.x + Math.sin(CAMERA_YAW) * Math.cos(CAMERA_PITCH) * distance,
+                target.y + Math.sin(CAMERA_PITCH) * distance,
+                target.z + Math.cos(CAMERA_YAW) * Math.cos(CAMERA_PITCH) * distance
             );
             camera.lookAt(target);
             camera.near = 0.01;
@@ -359,13 +414,16 @@
         const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
-        scene.add(new THREE.AmbientLight(0xffffff, 0.85));
-        const keyLight = new THREE.DirectionalLight(0xffffff, 1.2);
-        keyLight.position.set(2, 4, 5);
+        scene.add(new THREE.AmbientLight(0xffffff, 0.58));
+        const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
+        keyLight.position.set(-2.2, 5.4, 4.6);
         scene.add(keyLight);
-        const fillLight = new THREE.DirectionalLight(0xffffff, 0.45);
-        fillLight.position.set(-3, 1, 2);
+        const fillLight = new THREE.DirectionalLight(0xffffff, 0.32);
+        fillLight.position.set(3.4, 1.6, 2.2);
         scene.add(fillLight);
+        const rimLight = new THREE.DirectionalLight(0xfff4e8, 0.35);
+        rimLight.position.set(1.2, 3.2, -3.4);
+        scene.add(rimLight);
 
         viewportEl.appendChild(renderer.domElement);
 
@@ -391,8 +449,7 @@
                     const info = classifyPart(part);
 
                     if (info.kind === 'base') {
-                        const x = part.userData.origPosition.x;
-                        if (x >= MAIN_CAT_X_MIN && x <= MAIN_CAT_X_MAX) {
+                        if (isMainCatPart(part)) {
                             groups.base.push(part);
                         } else {
                             part.visible = false;
@@ -411,16 +468,8 @@
                     part.visible = false;
                 }
 
-                personalities = variantNames('hat');
-                personalityIndex = 0;
-
-                if (mbti?.complete) {
-                    const match = outfitForMbti(mbti.type, personalities);
-                    if (match?.index >= 0) personalityIndex = match.index;
-                }
-
-                if (personalities.length) {
-                    showPersonalityByIndex(personalityIndex);
+                if (mbti?.type) {
+                    showCurrentMix();
                 } else {
                     frameCamera();
                 }
@@ -438,8 +487,8 @@
         startWhenReady();
 
         window.addEventListener('keydown', (e) => {
-            if (e.key === 'ArrowLeft') stepPersonality(-1);
-            if (e.key === 'ArrowRight') stepPersonality(1);
+            if (e.key === 'ArrowLeft') stepMix(-1);
+            if (e.key === 'ArrowRight') stepMix(1);
         });
 
         function animate() {

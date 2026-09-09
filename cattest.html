@@ -125,23 +125,14 @@
 
         <h2>Cat</h2>
         <div id="cat-desc" style="font-size:11px;color:#888;margin-bottom:0.5rem">
-            Front view (x≈10) — head-on
+            Main cat (named parts in the GLB)
         </div>
 
         <h2>How alignment works</h2>
         <div id="align-info">
-            1. Measure the <code>center</code> of the cat (bounding box).<br>
-            2. Use the average <code>node position</code> of all outfit pieces as anchor.<br>
-            3. Slide the whole outfit by <code>dx = cat.x − anchor.x</code><br>
-            4. Rotate all pieces around cat center by head yaw (0° on Cat A).<br>
-            5. <strong>Y is never changed</strong> — avoids bad mesh bounds in some GLB outfits.<br>
-            Optional: also match depth (Z) — off by default.
+            Outfits are authored on the <code>Main</code> cat in the GLB.<br>
+            This page only shows/hides pieces — no runtime slide or extra yaw.
         </div>
-
-        <label class="check">
-            <input type="checkbox" id="align-z">
-            Also slide Z (depth)
-        </label>
 
         <h2>Full outfit</h2>
         <div id="personality-label">—</div>
@@ -189,16 +180,11 @@
         import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
         import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-        const MODEL_PATH = 'models/cats 2.glb';
+        const MODEL_PATH = 'models/mbti cats 3.glb';
         const BASE_MATS = new Set(['cat', 'eyeball', 'pupil.001', 'dose']);
         const SLOTS = ['hat', 'body', 'shoes', 'prop'];
 
-        const CAT_X_MIN = 9.0;
-        const CAT_X_MAX = 11.5;
-        const OUTFIT_NUDGE_X = -0.15;
-
         const state = {
-            alignZ: false,
             showOutfit: true,
             slot: 'hat',
             indices: { hat: 0, body: 0, shoes: 0, prop: 0 },
@@ -235,7 +221,14 @@
             return [...names];
         }
 
+        function isMainCatPart(obj) {
+            const name = `${obj.name || ''} ${obj.userData?.name || ''}`;
+            return /Main[_\s]/i.test(name);
+        }
+
         function classifyPart(obj) {
+            if (isMainCatPart(obj)) return { kind: 'base' };
+
             const names = getMaterialNames(obj);
             if (names.some((n) => BASE_MATS.has(n))) return { kind: 'base' };
 
@@ -246,10 +239,6 @@
                 }
             }
             return { kind: 'other' };
-        }
-
-        function catPartForX(x) {
-            return x >= CAT_X_MIN && x <= CAT_X_MAX;
         }
 
         function collectTopParts(scene) {
@@ -282,89 +271,29 @@
             return box.isEmpty() ? null : box.getCenter(new THREE.Vector3());
         }
 
-        function getCatHeadYaw(catParts) {
-            for (const part of catParts) {
-                const names = getMaterialNames(part);
-                if (!names.includes('eyeball') && !names.includes('pupil.001')) continue;
-                const q = part.userData.origQuaternion;
-                return 2 * Math.atan2(q.y, q.w);
+        /** Prefer Main Body node position so rotated head AABB doesn't pull framing sideways. */
+        function getCatFocusPoint(parts) {
+            for (const part of parts) {
+                const name = `${part.name || ''} ${part.userData?.name || ''}`;
+                if (/Main[_\s]Body/i.test(name)) {
+                    const p = new THREE.Vector3();
+                    part.getWorldPosition(p);
+                    return p;
+                }
             }
-            return 0;
+            return boxCenter(parts, true);
         }
 
-        function rotateOutfitY(objects, center, angle) {
-            if (Math.abs(angle) < 0.02) return;
-            const rot = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), angle);
-            for (const obj of objects) {
-                obj.position.sub(center);
-                obj.position.applyQuaternion(rot);
-                obj.position.add(center);
-                obj.quaternion.premultiply(rot);
-            }
+        function setPartVisible(obj, visible) {
+            obj.visible = visible;
+            obj.traverse((child) => { child.visible = visible; });
         }
 
-        function getCatAlignPoint(catParts) {
-            const catCenter = boxCenter(catParts, true);
-            if (!catCenter) return null;
-
-            let sumX = 0;
-            let count = 0;
-            for (const part of catParts) {
-                sumX += part.userData.origPosition.x;
-                count += 1;
-            }
-            if (count) catCenter.x = sumX / count;
-            return catCenter;
-        }
-
-        function getOutfitAnchorObjects(allObjects) {
-            const body = allObjects.filter((obj) =>
-                getMaterialNames(obj).some((n) => n.endsWith(' Body'))
-            );
-            if (body.length) return body;
-
-            const core = allObjects.filter((obj) =>
-                !getMaterialNames(obj).some((n) => n.endsWith(' Prop'))
-            );
-            return core.length ? core : allObjects;
-        }
-
-        function getNodeAnchor(objects) {
-            const anchor = new THREE.Vector3();
-            if (!objects.length) return anchor;
-            for (const obj of objects) {
-                resetTransform(obj);
-                anchor.add(obj.userData.origPosition);
-            }
-            return anchor.divideScalar(objects.length);
-        }
-
-        /** Slide whole outfit together (node anchor, X only), then rotate all pieces by head yaw. */
-        function alignOutfit(catParts, allObjects) {
-            if (!catParts.length || !allObjects.length) return { dx: 0, dz: 0, yawDeg: 0 };
-
-            const catCenter = getCatAlignPoint(catParts);
-            if (!catCenter) return { dx: 0, dz: 0, yawDeg: 0 };
-
-            const yaw = getCatHeadYaw(catParts);
-            const anchor = getNodeAnchor(getOutfitAnchorObjects(allObjects));
-            const dx = catCenter.x - anchor.x + OUTFIT_NUDGE_X;
-            const dz = state.alignZ ? catCenter.z - anchor.z : 0;
-
+        function showOutfitPieces(allObjects) {
             for (const obj of allObjects) {
                 resetTransform(obj);
-                obj.visible = true;
-                obj.position.x += dx;
-                if (state.alignZ) obj.position.z += dz;
+                setPartVisible(obj, true);
             }
-
-            rotateOutfitY(allObjects, catCenter, yaw);
-
-            return {
-                dx,
-                dz,
-                yawDeg: THREE.MathUtils.radToDeg(yaw),
-            };
         }
 
         function variantNames(slot) {
@@ -385,7 +314,7 @@
                 for (const variant of Object.keys(outfits[slot])) {
                     for (const obj of outfits[slot][variant]) {
                         resetTransform(obj);
-                        obj.visible = false;
+                        setPartVisible(obj, false);
                     }
                 }
             }
@@ -430,11 +359,11 @@
                     ? SLOTS.flatMap((slot) => outfits[slot][personality] || [])
                     : SLOTS.filter((slot) => state.showSlots[slot])
                         .flatMap((slot) => getOutfitPieces(personality, slot));
-                const { dx, dz, yawDeg } = alignOutfit(catParts, outfitPieces);
-                alignments = `dx=${dx.toFixed(2)} rot=${yawDeg.toFixed(1)}°${state.alignZ ? ` dz=${dz.toFixed(2)}` : ''}`;
+                showOutfitPieces(outfitPieces);
+                alignments = 'authored GLB positions';
             }
 
-            const center = boxCenter(catParts, true);
+            const center = getCatFocusPoint(catParts);
             if (center) {
                 const shift = center.clone().negate();
                 for (const part of catParts) part.position.add(shift);
@@ -464,10 +393,10 @@
                 ? `${name} (${state.personalityIndex + 1}/${list.length})`
                 : '—';
 
-            catDescEl.textContent = 'Front view cat at Blender position — slide X + head-yaw rotation';
+            catDescEl.textContent = 'Main cat (named parts) — outfits stay where they were modeled';
 
             statusEl.innerHTML = [
-                `<div><strong>Last slide:</strong> ${state.lastAlign}</div>`,
+                `<div><strong>Alignment:</strong> ${state.lastAlign}</div>`,
                 `<div>Cat parts: ${catParts.length}</div>`,
                 `<div>Hats: ${variantNames('hat').join(', ') || '—'}</div>`,
             ].join('');
@@ -477,25 +406,20 @@
             if (!rootModel) return;
 
             const box = new THREE.Box3();
-            rootModel.traverse((o) => {
-                if (o.visible && o.isMesh) box.expandByObject(o);
-            });
+            for (const part of catParts) {
+                if (part.visible) box.expandByObject(part);
+            }
             if (box.isEmpty()) return;
 
-            const center = box.getCenter(new THREE.Vector3());
             const size = box.getSize(new THREE.Vector3());
+            const focus = getCatFocusPoint(catParts) || box.getCenter(new THREE.Vector3());
             const maxDim = Math.max(size.x, size.y, size.z, 0.5);
-            const distance = maxDim / (2 * Math.tan((camera.fov * Math.PI) / 360)) * 0.85;
-            const headYaw = getCatHeadYaw(catParts);
-            const target = center.clone();
-            target.y += size.y * 0.04;
+            const distance = maxDim / (2 * Math.tan((camera.fov * Math.PI) / 360)) * 2.4;
+            const target = focus.clone();
+            target.y += size.y * 0.08;
 
             controls.target.copy(target);
-            camera.position.set(
-                center.x + Math.sin(headYaw) * distance,
-                center.y + size.y * 0.08,
-                center.z + Math.cos(headYaw) * distance
-            );
+            camera.position.set(target.x, target.y + size.y * 0.02, target.z + distance);
             camera.lookAt(target);
             camera.near = Math.max(distance / 200, 0.01);
             camera.far = distance * 200;
@@ -575,11 +499,10 @@
                         const info = classifyPart(part);
 
                         if (info.kind === 'base') {
-                            const x = part.userData.origPosition.x;
-                            if (catPartForX(x)) {
+                            if (isMainCatPart(part)) {
                                 catParts.push(part);
                             } else {
-                                part.visible = false;
+                                setPartVisible(part, false);
                             }
                             continue;
                         }
@@ -588,11 +511,11 @@
                             const { slot, variant } = info;
                             if (!outfits[slot][variant]) outfits[slot][variant] = [];
                             outfits[slot][variant].push(part);
-                            part.visible = false;
+                            setPartVisible(part, false);
                             continue;
                         }
 
-                        part.visible = false;
+                        setPartVisible(part, false);
                     }
 
                     state.showSlots = { hat: true, body: true, shoes: true, prop: true };
@@ -608,10 +531,6 @@
             );
         }
 
-        document.getElementById('align-z').addEventListener('change', (e) => {
-            state.alignZ = e.target.checked;
-            applyView();
-        });
         document.getElementById('personality-prev').addEventListener('click', () => showPersonality(state.personalityIndex - 1));
         document.getElementById('personality-next').addEventListener('click', () => showPersonality(state.personalityIndex + 1));
         document.getElementById('cat-only').addEventListener('click', () => {
