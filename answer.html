@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="styles.css?v=15">
+    <link rel="stylesheet" href="styles.css?v=17">
     <title>Your Cat MBTI Result</title>
 </head>
 
@@ -52,6 +52,8 @@
         const CAMERA_ZOOM = 1.28;
         const CAMERA_YAW = 0.55;
         const CAMERA_PITCH = 0.42;
+        const PS2_LOOK = new URLSearchParams(window.location.search).get('look') === 'ps2';
+        const PS2_SCALE = 0.56;
 
         const SLOTS = ['hat', 'body', 'shoes', 'prop'];
         const groups = { base: [], hat: {}, body: {}, shoes: {}, prop: {} };
@@ -67,6 +69,10 @@
         const errorEl = document.getElementById('result-error');
         const mbtiTypeEl = document.getElementById('mbti-type');
         const mbtiBreakdownEl = document.getElementById('mbti-breakdown');
+        if (PS2_LOOK) {
+            viewportEl.classList.add('ps2-look');
+            mbtiBreakdownEl.classList.add('ps2-look');
+        }
 
         function renderMbtiBreakdown(dim, assignment) {
             const leftClass = dim.letter === dim.positive ? 'winner' : '';
@@ -115,6 +121,50 @@
             errorEl.style.display = 'block';
             errorEl.textContent = msg;
             loadingEl.style.display = 'none';
+        }
+
+        function crunchMap(tex) {
+            if (!tex) return;
+            tex.magFilter = THREE.NearestFilter;
+            tex.minFilter = THREE.NearestFilter;
+            tex.generateMipmaps = false;
+            tex.needsUpdate = true;
+        }
+
+        function keepFaceSmooth(mat) {
+            const n = (mat.name || '').toLowerCase();
+            return n.includes('eyeball') || n.includes('pupil') || n.includes('dose');
+        }
+
+        function toPs2Material(src) {
+            const mat = new THREE.MeshLambertMaterial({
+                name: src.name,
+                color: src.color ? src.color.clone() : new THREE.Color(0xffffff),
+                map: src.map || null,
+                transparent: Boolean(src.transparent || src.alphaTest),
+                opacity: src.opacity ?? 1,
+                side: src.side ?? THREE.FrontSide,
+                alphaTest: src.alphaTest || 0,
+                vertexColors: Boolean(src.vertexColors),
+                flatShading: !keepFaceSmooth(src),
+            });
+            crunchMap(mat.map);
+            return mat;
+        }
+
+        function applyPs2Materials(root) {
+            const converted = new Map();
+            const swap = (mat) => {
+                if (!mat) return mat;
+                if (converted.has(mat)) return converted.get(mat);
+                const next = toPs2Material(mat);
+                converted.set(mat, next);
+                return next;
+            };
+            root.traverse((o) => {
+                if (!o.isMesh || !o.material) return;
+                o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
+            });
         }
 
         function getMaterialNames(obj) {
@@ -266,13 +316,13 @@
         function getIconRenderer() {
             if (iconRenderer) return iconRenderer;
             iconRenderer = new THREE.WebGLRenderer({
-                antialias: true,
+                antialias: !PS2_LOOK,
                 alpha: true,
                 preserveDrawingBuffer: true,
             });
             iconRenderer.setPixelRatio(1);
             iconRenderer.setClearColor(0x000000, 0);
-            iconRenderer.setSize(80, 80, false);
+            iconRenderer.setSize(PS2_LOOK ? 48 : 80, PS2_LOOK ? 48 : 80, false);
             return iconRenderer;
         }
 
@@ -314,6 +364,7 @@
             const renderer = getIconRenderer();
             renderer.render(scene, camera);
             const ctx = canvas.getContext('2d');
+            ctx.imageSmoothingEnabled = !PS2_LOOK;
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             ctx.drawImage(renderer.domElement, 0, 0, canvas.width, canvas.height);
             while (scene.children.length) scene.remove(scene.children[0]);
@@ -400,7 +451,17 @@
             if (!width || !height) return false;
             camera.aspect = width / height;
             camera.updateProjectionMatrix();
-            renderer.setSize(width, height);
+            if (PS2_LOOK) {
+                renderer.setSize(
+                    Math.max(1, Math.round(width * PS2_SCALE)),
+                    Math.max(1, Math.round(height * PS2_SCALE)),
+                    false
+                );
+                renderer.domElement.style.width = `${width}px`;
+                renderer.domElement.style.height = `${height}px`;
+            } else {
+                renderer.setSize(width, height);
+            }
             frameCamera();
             return true;
         }
@@ -411,19 +472,26 @@
         scene.background = null;
 
         const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 10000);
-        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        const renderer = new THREE.WebGLRenderer({ antialias: !PS2_LOOK, alpha: true });
+        renderer.setPixelRatio(PS2_LOOK ? 1 : Math.min(window.devicePixelRatio, 2));
 
-        scene.add(new THREE.AmbientLight(0xffffff, 0.58));
-        const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
-        keyLight.position.set(-2.2, 5.4, 4.6);
-        scene.add(keyLight);
-        const fillLight = new THREE.DirectionalLight(0xffffff, 0.32);
-        fillLight.position.set(3.4, 1.6, 2.2);
-        scene.add(fillLight);
-        const rimLight = new THREE.DirectionalLight(0xfff4e8, 0.35);
-        rimLight.position.set(1.2, 3.2, -3.4);
-        scene.add(rimLight);
+        if (PS2_LOOK) {
+            scene.add(new THREE.AmbientLight(0xffffff, 0.82));
+            const keyLight = new THREE.DirectionalLight(0xffffff, 1.05);
+            keyLight.position.set(-2.2, 5.4, 4.6);
+            scene.add(keyLight);
+        } else {
+            scene.add(new THREE.AmbientLight(0xffffff, 0.58));
+            const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
+            keyLight.position.set(-2.2, 5.4, 4.6);
+            scene.add(keyLight);
+            const fillLight = new THREE.DirectionalLight(0xffffff, 0.32);
+            fillLight.position.set(3.4, 1.6, 2.2);
+            scene.add(fillLight);
+            const rimLight = new THREE.DirectionalLight(0xfff4e8, 0.35);
+            rimLight.position.set(1.2, 3.2, -3.4);
+            scene.add(rimLight);
+        }
 
         viewportEl.appendChild(renderer.domElement);
 
@@ -441,6 +509,7 @@
             (gltf) => {
                 rootModel = gltf.scene;
                 scene.add(rootModel);
+                if (PS2_LOOK) applyPs2Materials(rootModel);
 
                 const parts = collectTopParts(rootModel);
                 for (const part of parts) storeOriginalTransform(part);
@@ -501,6 +570,7 @@
             resizeRenderer();
         });
     </script>
+    <script src="sketch.js"></script>
 </body>
 
 </html>

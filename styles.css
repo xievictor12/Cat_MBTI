@@ -10,43 +10,73 @@ body {
 
 .sketch-page {
     position: relative;
-    min-height: 100%;
+    height: 100%;
+    overflow: hidden;
     box-sizing: border-box;
     color: #6c7384;
+    /* Paper showing only in the hairline outside the frame. */
+    background: #efeae2;
 }
 
-.sketch-page::before {
-    content: "";
+.sketch-clip {
     position: fixed;
-    inset: 12px;
-    z-index: 50;
-    pointer-events: none;
-    background: url('img/sketch-frame.svg') center / 100% 100% no-repeat;
+    inset: 0;
+    overflow: auto;
+    clip-path: url(#sketch-clip);
 }
 
-.sketch-page-clouds {
+.sketch-frame {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 80;
+    pointer-events: none;
+    overflow: visible;
+}
+
+.sketch-page-clouds .sketch-clip {
     background-image: url('img/blue_cloud_background.jpg');
     background-size: cover;
     background-repeat: no-repeat;
     background-position: center;
 }
 
-.sketch-page-quiz {
+.sketch-page-quiz .sketch-clip {
     background: #fff;
 }
 
+.sketch-page-home .sketch-clip {
+    background: #6eb4ef;
+}
+
+.sketch-page-home .sketch-inner {
+    height: 100%;
+}
+
 .sketch-inner {
+    position: relative;
+    z-index: 1;
     min-height: 100%;
     box-sizing: border-box;
-    /* Frame inner stroke scales with viewport height; keep text inside it. */
-    padding: max(110px, 13vh) 48px 40px;
+    padding: max(40px, 5.5vh) max(28px, 4vw) max(28px, 4vh);
 }
 
 .sketch-inner.quiz-shell {
-    height: 100vh;
-    min-height: 100vh;
+    height: 100%;
+    min-height: 100%;
     display: flex;
     flex-direction: column;
+}
+
+.home-video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    z-index: 0;
+    pointer-events: none;
 }
 
 /* PART 1: INDEX.html */
@@ -56,15 +86,17 @@ body {
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    min-height: 100vh;
+    min-height: 100%;
     gap: 0.45rem;
     text-align: center;
 }
 
 .pagecenter .mascot {
     display: block;
-    max-width: 160px;
+    width: min(280px, 62vw);
     height: auto;
+    margin-bottom: 0.35rem;
+    image-rendering: pixelated;
 }
 
 .pagecenter p {
@@ -72,7 +104,8 @@ body {
     font-size: clamp(1.35rem, 4vw, 1.85rem);
     letter-spacing: 0.04em;
     text-transform: uppercase;
-    color: #6c7384;
+    color: #fff;
+    text-shadow: 0 2px 0 rgba(36, 92, 150, 0.28);
 }
 
 .startbutton {
@@ -317,6 +350,11 @@ body {
 #cat-viewport canvas {
     display: block;
     margin: 0 auto;
+}
+
+#cat-viewport.ps2-look canvas,
+#mbti-breakdown.ps2-look .piece-icon {
+    image-rendering: pixelated;
 }
 
 .result-body {

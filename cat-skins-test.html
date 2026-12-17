@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cat skins test</title>
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #1a1a1a;
+            font-family: Arial, Helvetica, sans-serif;
+            color: #eee;
+        }
+
+        #panel {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 340px;
+            height: 100%;
+            padding: 1rem;
+            background: rgba(20, 20, 28, 0.95);
+            border-right: 1px solid #444;
+            z-index: 10;
+            overflow-y: auto;
+            font-size: 13px;
+        }
+
+        #panel h1 { margin: 0 0 0.35rem; font-size: 18px; }
+        #panel h2 {
+            margin: 1rem 0 0.45rem;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #888;
+        }
+
+        #panel p { margin: 0 0 0.75rem; color: #888; line-height: 1.45; }
+        #panel a { color: #7dd3fc; }
+        #panel button {
+            background: #2a2a35;
+            color: #eee;
+            border: 1px solid #555;
+            border-radius: 4px;
+            padding: 0.4rem 0.55rem;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        #panel button:hover { background: #3a3a48; }
+        #panel button.active {
+            background: #1e4d6e;
+            border-color: #7dd3fc;
+        }
+        #panel button.missing { opacity: 0.55; }
+        #panel button.warn { border-color: #c4a35a; }
+
+        .row {
+            display: flex;
+            gap: 0.35rem;
+            flex-wrap: wrap;
+            margin-bottom: 0.45rem;
+        }
+
+        #skin-label {
+            margin: 0.2rem 0 0.55rem;
+            font-size: 14px;
+            font-weight: 700;
+        }
+
+        #notes, #status, #inventory {
+            font-size: 11px;
+            color: #bbb;
+            line-height: 1.55;
+        }
+
+        #notes, #inventory {
+            padding: 0.6rem;
+            background: #252530;
+            border-radius: 6px;
+            white-space: pre-wrap;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        }
+
+        label.check {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            margin: 0.35rem 0;
+            cursor: pointer;
+        }
+
+        #error {
+            display: none;
+            margin-top: 0.75rem;
+            padding: 0.75rem;
+            background: #3a1515;
+            color: #ffb4b4;
+            border-radius: 6px;
+        }
+
+        #viewport {
+            position: fixed;
+            top: 0;
+            left: 340px;
+            right: 0;
+            bottom: 0;
+        }
+
+        #viewport canvas { display: block; }
+    </style>
+</head>
+
+<body>
+    <div id="panel">
+        <h1>Cat skins test</h1>
+        <p>
+            Parser dump for <code>skins:colors.glb</code>.
+            One body + matching head at a time. Face (eyes/nose) stays on.
+            <br>
+            <a href="cattest.html">Outfit test</a>
+            · <a href="answer.html">Results</a>
+        </p>
+
+        <h2>Color</h2>
+        <div class="row" id="colors"></div>
+
+        <h2>Pattern</h2>
+        <div class="row" id="patterns"></div>
+
+        <div id="skin-label">—</div>
+        <div class="row">
+            <button type="button" id="prev">← Prev</button>
+            <button type="button" id="next">Next →</button>
+        </div>
+
+        <label class="check">
+            <input type="checkbox" id="toggle-marking">
+            Middle part overlay (head blaze)
+        </label>
+        <label class="check">
+            <input type="checkbox" id="toggle-main">
+            Show Main / leftover base cat
+        </label>
+        <label class="check">
+            <input type="checkbox" id="toggle-outfit">
+            Show one sample outfit (Goofy)
+        </label>
+
+        <h2>This skin</h2>
+        <div id="status">Loading…</div>
+
+        <h2>Parse notes</h2>
+        <div id="notes"></div>
+
+        <h2>Inventory</h2>
+        <div id="inventory"></div>
+        <div id="error"></div>
+    </div>
+
+    <div id="viewport"></div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import {
+            SKINS_MODEL_PATH,
+            SKIN_COLORS,
+            SKIN_PATTERNS,
+            listSkinKeys,
+            buildSkinCatalog,
+            skinKey,
+            skinStatusLine,
+            applyNamedSolidColors,
+        } from './skins.js?v=2';
+
+        const state = {
+            color: 'White',
+            pattern: 'Solid',
+            showMarking: false,
+            showMain: false,
+            showOutfit: false,
+        };
+
+        let catalog = null;
+        let rootModel = null;
+
+        const viewportEl = document.getElementById('viewport');
+        const statusEl = document.getElementById('status');
+        const notesEl = document.getElementById('notes');
+        const inventoryEl = document.getElementById('inventory');
+        const errorEl = document.getElementById('error');
+        const skinLabelEl = document.getElementById('skin-label');
+        const colorsEl = document.getElementById('colors');
+        const patternsEl = document.getElementById('patterns');
+
+        function showError(msg) {
+            errorEl.style.display = 'block';
+            errorEl.textContent = msg;
+        }
+
+        function currentSkin() {
+            return catalog?.skins[skinKey(state.color, state.pattern)] || null;
+        }
+
+        function setPartVisible(obj, visible) {
+            if (!obj) return;
+            obj.visible = visible;
+            obj.traverse((child) => { child.visible = visible; });
+        }
+
+        function hideParsed() {
+            if (!catalog) return;
+            setPartVisible(catalog.face, false);
+            for (const part of catalog.main) setPartVisible(part, false);
+            for (const part of catalog.leftovers) setPartVisible(part, false);
+            for (const part of catalog.outfits) setPartVisible(part, false);
+            for (const skin of Object.values(catalog.skins)) {
+                setPartVisible(skin.body, false);
+                setPartVisible(skin.head, false);
+            }
+            for (const marking of Object.values(catalog.markings)) setPartVisible(marking, false);
+        }
+
+        function visibleSkinParts() {
+            const skin = currentSkin();
+            const parts = [];
+            if (catalog.face) parts.push(catalog.face);
+            if (skin?.body) parts.push(skin.body);
+            if (skin?.head) parts.push(skin.head);
+            if (state.showMarking && catalog.markings[state.color]) {
+                parts.push(catalog.markings[state.color]);
+            }
+            return parts;
+        }
+
+        function frameCamera() {
+            const parts = visibleSkinParts().filter((obj) => obj.visible);
+            const box = new THREE.Box3();
+            for (const obj of parts) {
+                obj.updateWorldMatrix(true, true);
+                box.expandByObject(obj);
+            }
+            if (box.isEmpty()) return;
+
+            const size = box.getSize(new THREE.Vector3());
+            const boxCenter = box.getCenter(new THREE.Vector3());
+            const focusObj = catalog.face || currentSkin()?.head || currentSkin()?.body || parts[0];
+            const center = new THREE.Vector3();
+            if (focusObj) focusObj.getWorldPosition(center);
+            else center.copy(boxCenter);
+            center.y = boxCenter.y;
+
+            const fitHeight = Math.max(size.y, 0.8);
+            const distance = fitHeight / (2 * Math.tan((camera.fov * Math.PI) / 360)) * 2.4;
+            const yaw = 0.55;
+            const pitch = 0.32;
+
+            controls.target.copy(center);
+            camera.position.set(
+                center.x + Math.sin(yaw) * Math.cos(pitch) * distance,
+                center.y + Math.sin(pitch) * distance,
+                center.z + Math.cos(yaw) * Math.cos(pitch) * distance
+            );
+            camera.lookAt(center);
+            camera.near = Math.max(distance / 200, 0.01);
+            camera.far = distance * 200;
+            camera.updateProjectionMatrix();
+            controls.update();
+            window.__skinsFrame = {
+                size: [size.x, size.y, size.z],
+                center: [center.x, center.y, center.z],
+                distance,
+            };
+        }
+
+        function applyView() {
+            if (!catalog) return;
+            hideParsed();
+            setPartVisible(catalog.face, true);
+
+            const skin = currentSkin();
+            setPartVisible(skin?.body, true);
+            setPartVisible(skin?.head, true);
+            if (state.showMarking) setPartVisible(catalog.markings[state.color], true);
+
+            if (state.showMain) {
+                for (const part of catalog.main) setPartVisible(part, true);
+                for (const part of catalog.leftovers) setPartVisible(part, true);
+            }
+
+            if (state.showOutfit) {
+                const goofy = catalog.outfits.filter((obj) => /^Goofy[_\s]/i.test(obj.name));
+                for (const part of goofy) setPartVisible(part, true);
+            }
+
+            frameCamera();
+            updateUI();
+        }
+
+        function missingNotes() {
+            const lines = [];
+            for (const skin of Object.values(catalog.skins)) {
+                if (skin.complete) continue;
+                const miss = [];
+                if (!skin.hasBody) miss.push('body');
+                if (!skin.hasHead) miss.push('head');
+                lines.push(`${skin.key}: missing ${miss.join(' + ')}`);
+            }
+            const noMark = SKIN_COLORS.filter((color) => !catalog.markings[color]);
+            if (noMark.length) lines.push(`No middle-part head: ${noMark.join(', ')}`);
+            lines.push('');
+            lines.push('How a skin is assembled:');
+            lines.push('  Face (eyes/nose) + matching Head + Body group');
+            lines.push('  Body groups already include paws/tail as children');
+            lines.push('  Middle Part is a head overlay, not its own cat');
+            lines.push('  Main / Cube leftovers are the uncolored base — hidden');
+            lines.push('  Outfit nodes stay in this file but are not skins');
+            lines.push('  Solid Orange/Grey/Brown/Black/White have no baseColor in the GLB;');
+            lines.push('  this page tints those materials from their names');
+            return lines.join('\n');
+        }
+
+        function inventoryText() {
+            const counts = catalog.parts.reduce((acc, part) => {
+                acc[part.kind] = (acc[part.kind] || 0) + 1;
+                return acc;
+            }, {});
+            const lines = [
+                `tops: ${catalog.parts.length}`,
+                `face: ${catalog.face ? catalog.face.name : '—'}`,
+                `skins: ${Object.values(catalog.skins).filter((s) => s.body || s.head).length} with pieces`,
+                `outfits: ${catalog.outfits.length}`,
+                `main: ${catalog.main.map((o) => o.name).join(', ') || '—'}`,
+                `leftovers: ${catalog.leftovers.map((o) => o.name).join(', ') || '—'}`,
+                '',
+                ...catalog.parts.map((part) => {
+                    const extra = part.color
+                        ? `${part.color} / ${part.pattern}`
+                        : (part.family ? `${part.family} ${part.slot}` : '');
+                    return `${part.kind.padEnd(8)} ${part.name}  ${extra}  [${part.materials.join(', ')}]`;
+                }),
+                '',
+                `kind counts: ${JSON.stringify(counts)}`,
+            ];
+            return lines.join('\n');
+        }
+
+        function updateUI() {
+            const skin = currentSkin();
+            const keys = listSkinKeys();
+            const idx = keys.indexOf(skinKey(state.color, state.pattern));
+            skinLabelEl.textContent = `${skinStatusLine(skin)}  (${idx + 1}/${keys.length})`;
+
+            colorsEl.querySelectorAll('button').forEach((btn) => {
+                btn.classList.toggle('active', btn.dataset.color === state.color);
+            });
+            patternsEl.querySelectorAll('button').forEach((btn) => {
+                const pattern = btn.dataset.pattern;
+                const option = catalog.skins[skinKey(state.color, pattern)];
+                btn.classList.toggle('active', pattern === state.pattern);
+                btn.classList.toggle('missing', Boolean(option && !option.complete));
+            });
+
+            const missing = [];
+            if (skin && !skin.hasBody) missing.push('no Body group');
+            if (skin && !skin.hasHead) missing.push('no Head mesh');
+            statusEl.innerHTML = [
+                `<div><strong>${skinKey(state.color, state.pattern)}</strong></div>`,
+                `<div>Body: ${skin?.body?.name || '—'}</div>`,
+                `<div>Head: ${skin?.head?.name || '—'}</div>`,
+                `<div>Middle part: ${catalog.markings[state.color]?.name || '—'}</div>`,
+                `<div>Face: ${catalog.face?.name || '—'}</div>`,
+                missing.length ? `<div style="color:#f0c36a">${missing.join(' · ')}</div>` : '',
+            ].join('');
+        }
+
+        function buildButtons() {
+            for (const color of SKIN_COLORS) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.dataset.color = color;
+                btn.textContent = color;
+                btn.addEventListener('click', () => {
+                    state.color = color;
+                    applyView();
+                });
+                colorsEl.appendChild(btn);
+            }
+            for (const pattern of SKIN_PATTERNS) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.dataset.pattern = pattern;
+                btn.textContent = pattern;
+                btn.addEventListener('click', () => {
+                    state.pattern = pattern;
+                    applyView();
+                });
+                patternsEl.appendChild(btn);
+            }
+        }
+
+        function stepSkin(delta) {
+            const keys = listSkinKeys();
+            const idx = keys.indexOf(skinKey(state.color, state.pattern));
+            const next = keys[(idx + delta + keys.length) % keys.length];
+            const [color, ...rest] = next.split(' ');
+            state.color = color;
+            state.pattern = rest.length ? rest.join(' ') : 'Solid';
+            applyView();
+        }
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x1a1a1a);
+
+        const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 10000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        viewportEl.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+
+        scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+        const key = new THREE.DirectionalLight(0xffffff, 1.15);
+        key.position.set(4, 8, 6);
+        scene.add(key);
+
+        function resizeRenderer() {
+            const width = viewportEl.clientWidth;
+            const height = viewportEl.clientHeight;
+            if (!width || !height) return false;
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+            renderer.setSize(width, height);
+            if (catalog) frameCamera();
+            return true;
+        }
+
+        function startWhenReady() {
+            if (!resizeRenderer()) {
+                requestAnimationFrame(startWhenReady);
+                return;
+            }
+
+            new GLTFLoader().load(
+                SKINS_MODEL_PATH,
+                (gltf) => {
+                    rootModel = gltf.scene;
+                    scene.add(rootModel);
+                    catalog = buildSkinCatalog(rootModel);
+                    applyNamedSolidColors(rootModel);
+                    window.__skinsCatalog = catalog;
+                    notesEl.textContent = missingNotes();
+                    inventoryEl.textContent = inventoryText();
+                    applyView();
+                },
+                undefined,
+                (err) => {
+                    showError('Could not load skins:colors.glb. Run a local server from the project folder.');
+                    console.error(err);
+                }
+            );
+        }
+
+        buildButtons();
+        document.getElementById('prev').addEventListener('click', () => stepSkin(-1));
+        document.getElementById('next').addEventListener('click', () => stepSkin(1));
+        document.getElementById('toggle-marking').addEventListener('change', (e) => {
+            state.showMarking = e.target.checked;
+            applyView();
+        });
+        document.getElementById('toggle-main').addEventListener('change', (e) => {
+            state.showMain = e.target.checked;
+            applyView();
+        });
+        document.getElementById('toggle-outfit').addEventListener('change', (e) => {
+            state.showOutfit = e.target.checked;
+            applyView();
+        });
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft') stepSkin(-1);
+            if (e.key === 'ArrowRight') stepSkin(1);
+        });
+        window.addEventListener('resize', resizeRenderer);
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+        animate();
+        startWhenReady();
+    </script>
+</body>
+
+</html>
