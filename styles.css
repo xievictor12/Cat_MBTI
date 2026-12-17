@@ -15,7 +15,7 @@ body {
     box-sizing: border-box;
     color: #6c7384;
     /* Paper showing only in the hairline outside the frame. */
-    background: #efeae2;
+    background: #fff4f6;
 }
 
 .sketch-clip {
