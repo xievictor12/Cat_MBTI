@@ -93,7 +93,7 @@ body {
 
 .pagecenter .mascot {
     display: block;
-    width: min(224px, 50vw);
+    width: min(258px, 57vw);
     height: auto;
     margin-bottom: 0.35rem;
     image-rendering: pixelated;
@@ -117,7 +117,7 @@ body {
 
 .start-pixel img {
     display: block;
-    width: min(260px, 62vw);
+    width: min(182px, 43vw);
     height: auto;
     image-rendering: pixelated;
 }
