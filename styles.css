@@ -93,7 +93,7 @@ body {
 
 .pagecenter .mascot {
     display: block;
-    width: min(280px, 62vw);
+    width: min(224px, 50vw);
     height: auto;
     margin-bottom: 0.35rem;
     image-rendering: pixelated;
@@ -106,6 +106,28 @@ body {
     text-transform: uppercase;
     color: #fff;
     text-shadow: 0 2px 0 rgba(36, 92, 150, 0.28);
+}
+
+.start-pixel {
+    display: inline-block;
+    margin-top: 0.85rem;
+    line-height: 0;
+    text-decoration: none;
+}
+
+.start-pixel img {
+    display: block;
+    width: min(260px, 62vw);
+    height: auto;
+    image-rendering: pixelated;
+}
+
+.start-pixel:hover {
+    transform: translateY(-2px);
+}
+
+.start-pixel:active {
+    transform: translateY(3px);
 }
 
 .startbutton {
